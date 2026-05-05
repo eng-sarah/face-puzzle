@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GesturePuzzle – Split Screen Multiplayer</title>
+  <meta name="description" content="A real-time competitive split-screen multiplayer puzzle game using camera and hand gestures." />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════ GLOBAL CAMERA BG ══ -->
+<div class="camera-container" id="camera-container" style="position: absolute; inset: 0; z-index: 1;">
+  <video id="camera-video" autoplay muted playsinline style="width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1);"></video>
+  <canvas id="ar-overlay" class="overlay-canvas" style="position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1;"></canvas>
+  <canvas id="hand-canvas" class="overlay-canvas" style="position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none;"></canvas>
+</div>
+
+<!-- ═══════════════════════════════════════════ SCREEN 1: SPLASH ══ -->
+<div id="screen-splash" class="screen active" style="z-index: 10; background: var(--bg-dark);">
+  <div class="splash-bg">
+    <div class="particle" style="--x:10%;--y:20%;--d:4s;--s:0.6"></div>
+    <div class="particle" style="--x:80%;--y:60%;--d:6s;--s:0.4"></div>
+    <div class="particle" style="--x:50%;--y:80%;--d:3s;--s:0.8"></div>
+    <div class="particle" style="--x:25%;--y:50%;--d:5s;--s:0.5"></div>
+    <div class="particle" style="--x:70%;--y:15%;--d:4.5s;--s:0.7"></div>
+    <div class="particle" style="--x:90%;--y:40%;--d:7s;--s:0.3"></div>
+    <div class="particle" style="--x:40%;--y:30%;--d:3.5s;--s:0.9"></div>
+  </div>
+  <div class="splash-content">
+    <div class="logo-glow">🧩</div>
+    <h1 class="title-main">Gesture<span class="neon-text">Puzzle</span></h1>
+    <p class="subtitle">Split-Screen AR · Gesture-Controlled · Real-Time Competition</p>
+    <div class="feature-chips">
+      <span class="chip">📷 Shared Camera</span>
+      <span class="chip">🖐️ Hand Gestures</span>
+      <span class="chip">⚡ 2-Player Race</span>
+    </div>
+    <div class="difficulty-selector">
+      <p class="selector-label">Choose Difficulty</p>
+      <div class="diff-buttons">
+        <button class="diff-btn" data-grid="3" id="diff-3">3×3 <span>Easy</span></button>
+        <button class="diff-btn selected" data-grid="4" id="diff-4">4×4 <span>Medium</span></button>
+        <button class="diff-btn" data-grid="5" id="diff-5">5×5 <span>Hard</span></button>
+      </div>
+    </div>
+    <button class="btn-primary" id="btn-start-camera">
+      <span class="btn-icon">📷</span> Start Camera
+    </button>
+    <p class="hint-text">Allow camera access when prompted</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════ SCREEN 2: CROP ══ -->
+<div id="screen-crop" class="screen" style="z-index: 10;">
+  
+  <div class="crop-container-overlay" id="crop-container-overlay" style="position: absolute; inset: 0; display: flex; z-index: 4;">
+    <!-- Split Screen Divider -->
+    <div class="split-divider"></div>
+
+    <!-- P1 Side (Left) -->
+    <div class="crop-half p1-half" id="crop-half-p1">
+      <div class="half-header">
+        <div class="player-badge p1">🔵 Player 1</div>
+        <div class="gesture-indicator p1-gi" id="gesture-p1">P1: —</div>
+      </div>
+      <div class="crop-frame" id="crop-frame-p1">
+        <div class="corner tl"></div><div class="corner tr"></div>
+        <div class="corner bl"></div><div class="corner br"></div>
+        <div class="crop-label">P1 Crop</div>
+      </div>
+      <div class="confirm-banner" id="p1-confirm">✅ Ready</div>
+    </div>
+
+    <!-- P2 Side (Right) -->
+    <div class="crop-half p2-half" id="crop-half-p2">
+      <div class="half-header">
+        <div class="gesture-indicator p2-gi" id="gesture-p2">P2: —</div>
+        <div class="player-badge p2">🔴 Player 2</div>
+      </div>
+      <div class="crop-frame" id="crop-frame-p2">
+        <div class="corner tl"></div><div class="corner tr"></div>
+        <div class="corner bl"></div><div class="corner br"></div>
+        <div class="crop-label">P2 Crop</div>
+      </div>
+      <div class="confirm-banner right" id="p2-confirm">✅ Ready</div>
+    </div>
+  </div>
+
+  <div class="crop-controls-overlay">
+    <div class="crop-title-area">
+      <h2 id="crop-phase-label">📐 Select Your Puzzles <span id="tracking-status" class="status-dot"></span></h2>
+      <p id="crop-instruction">Use two hands to frame the puzzle • Thumbs-up to confirm</p>
+    </div>
+    <div class="countdown-bar" id="countdown-bar" style="display:none">
+      <div class="countdown-fill" id="countdown-fill"></div>
+      <span id="countdown-text">Confirming…</span>
+    </div>
+    <div class="btn-group">
+      <button class="btn-secondary" id="btn-reset-crop">🔄 Reset</button>
+      <button class="btn-primary" id="btn-confirm-manual" style="display:none;">✅ Start Game</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════ SCREEN 3: GAME ══ -->
+<div id="screen-game" class="screen" style="z-index: 10;">
+  
+  <div class="game-center-divider"></div>
+  <div class="vs-badge-game">⚡ VS ⚡</div>
+  <button class="btn-tiny abs-top-center" id="btn-new-game-top">🔄 New Game</button>
+
+  <div class="boards-container">
+    <!-- Player 1 board (Left) -->
+    <div class="board-section p1-board" id="board-section-p1">
+      <div class="player-info p1-info">
+        <div class="player-label">🔵 Player 1</div>
+        <div class="timer-display" id="timer-p1">00:00</div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" id="progress-p1"></div>
+        </div>
+        <div class="piece-count" id="pieces-p1">0 / 0</div>
+      </div>
+      
+      <div class="reference-thumb-wrap">
+        <div class="reference-thumb" id="ref-thumb-p1"></div>
+        <span class="ref-label">Target</span>
+      </div>
+      
+      <div class="puzzle-wrapper">
+        <canvas class="puzzle-canvas" id="puzzle-p1"></canvas>
+        <div class="solved-overlay" id="solved-p1" style="display:none">
+          <div class="solved-content">
+            <div class="trophy">🏆</div>
+            <div class="solved-title">WINNER!</div>
+            <div class="solved-time" id="solved-time-p1"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Player 2 board (Right) -->
+    <div class="board-section p2-board" id="board-section-p2">
+      <div class="player-info p2-info">
+        <div class="piece-count" id="pieces-p2">0 / 0</div>
+        <div class="progress-bar-wrap right">
+          <div class="progress-bar p2" id="progress-p2"></div>
+        </div>
+        <div class="timer-display" id="timer-p2">00:00</div>
+        <div class="player-label">🔴 Player 2</div>
+      </div>
+      
+      <div class="reference-thumb-wrap right-ref">
+        <div class="reference-thumb" id="ref-thumb-p2"></div>
+        <span class="ref-label">Target</span>
+      </div>
+
+      <div class="puzzle-wrapper">
+        <canvas class="puzzle-canvas" id="puzzle-p2"></canvas>
+        <div class="solved-overlay runner-up" id="solved-p2" style="display:none">
+          <div class="solved-content">
+            <div class="trophy">🥈</div>
+            <div class="solved-title">SOLVED!</div>
+            <div class="solved-time" id="solved-time-p2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════ WIN MODAL ══ -->
+<div class="modal-backdrop" id="win-modal" style="display:none">
+  <div class="win-modal">
+    <div class="confetti-container" id="confetti"></div>
+    <div class="win-trophy" id="win-trophy">🏆</div>
+    <h2 class="win-title" id="win-title">Player 1 Wins!</h2>
+    <div class="win-times">
+      <div class="time-card p1-card">
+        <span>🔵 Player 1</span>
+        <strong id="result-time-p1">—</strong>
+      </div>
+      <div class="time-card p2-card">
+        <span>🔴 Player 2</span>
+        <strong id="result-time-p2">—</strong>
+      </div>
+    </div>
+    <div class="win-actions">
+      <button class="btn-primary" id="btn-play-again">🔄 Play Again</button>
+      <button class="btn-secondary" id="btn-new-photo">📷 New Photo</button>
+    </div>
+  </div>
+</div>
+
+<!-- Audio -->
+<audio id="snd-place" src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=" preload="auto"></audio>
+<audio id="snd-win" src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=" preload="auto"></audio>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
